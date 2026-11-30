@@ -25,7 +25,7 @@ export function remplir(phrase, joueur, reponse = '') {
     .replaceAll('{s_il}', f ? 'si elle' : "s'il")
     .replaceAll('{Il}', f ? 'Elle' : 'Il')
     .replaceAll('{il}', f ? 'elle' : 'il')
-    .replaceAll('{e}', f ? 'e' : '')
+    .replaceAll('{e}', joueur ? (f ? 'e' : '') : '(e)')
     .replaceAll('{reponse}', reponse)
     .replace(/^./, (c) => c.toUpperCase());
 }

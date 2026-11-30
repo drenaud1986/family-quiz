@@ -41,7 +41,7 @@
 <style>
   .grille {
     display: grid;
-    grid-template-columns: repeat(var(--colonnes), 1fr);
+    grid-template-columns: repeat(var(--colonnes), minmax(0, 1fr));
     gap: var(--e-3);
     width: 100%;
   }

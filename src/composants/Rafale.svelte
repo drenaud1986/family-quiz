@@ -87,13 +87,19 @@
     {#if question}
       {#key index}
         <div class="question">
-          {#if sujet}<p class="sur">Sur {sujet.emoji} {sujet.nom}</p>{/if}
-          <h2>{typo(question.texte)}</h2>
+          {#if question.question}
+            <p class="sur">{sujet?.emoji} {typo(question.consigne)}</p>
+            <h2>« {typo(question.question)} »</h2>
+          {:else}
+            {#if sujet}<p class="sur">Sur {sujet.emoji} {sujet.nom}</p>{/if}
+            <h2>{typo(question.texte)}</h2>
+          {/if}
           {#if question.phrase}<PhraseTrou phrase={question.phrase} />{/if}
           <GrilleChoix
             options={question.options}
             avatars={question.forme === 'avatars'}
-            colonnes={question.options.length > 4 ? 3 : 2}
+            colonnes={question.options.length > 6 ? 2 : question.options.length > 4 ? 3 : 2}
+            compact={question.options.length > 6}
             {choisi}
             {bonne}
             verrouille={!!choisi}

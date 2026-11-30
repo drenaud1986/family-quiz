@@ -114,7 +114,7 @@
     {/if}
     {#if connaitre}
       <div class="cible">
-        <p>Sur qui porte le jeu ? Les autres candidats répondront à {QUESTIONS_CONNAITRE[duree].quiz + QUESTIONS_CONNAITRE[duree].vraifaux} questions sur cette personne.</p>
+        <p>Sur qui porte le jeu ? Les autres candidats répondront à {QUESTIONS_CONNAITRE[duree].quiz} questions sur cette personne.</p>
         <div class="presents">
           {#each joueurs as j (j.id)}
             {@const assez = (nbReponses[j.id] ?? 0) >= MIN_REPONSES_CIBLE}

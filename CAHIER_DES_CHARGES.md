@@ -132,15 +132,16 @@ Les questions peuvent être **lues à voix haute** (réglage activé par défaut
 ### 5.4 Les manches
 | # | Manche | Principe | Questions utilisées | Points |
 |---|---|---|---|---|
-| 1 | **Quiz classique** | « Quel est le dessert préféré de Papa ? » 4 propositions, ou réponse libre validée | choix, duel, membre, libre | 100 |
-| 2 | **Vrai ou faux** | « Emma rêve d'avoir un serpent. » Vrai ou Faux ? | choix, duel, membre (champ `affirmation`) | 50 |
-| 3 | **Qui a répondu ça ?** | « Qui a répondu “les lasagnes de mamie” à : Quel est ton plat préféré ? » Choix parmi les avatars | choix, libre (champ `qui`) | 100 |
-| 4 | **Rafale finale** | Chacun son tour, 30 secondes pour enchaîner un maximum de questions | choix, duel, membre (pas de libre) | **×2** |
-| 5 | **Podium** | Classement, confettis, titres amusants | — | — |
+| 1 | **Quiz classique** | « Qu'a répondu Papa ? » + la vraie question du questionnaire, mot pour mot, avec **tous ses choix dans le même ordre** (ou réponse libre validée) | choix, duel, membre, libre, drole | 100 |
+| 2 | **Qui a répondu ça ?** | La vraie question + « Qui a répondu “les lasagnes de mamie” ? » Choix parmi les avatars | choix, libre, drole | 100 |
+| 3 | **Rafale finale** | Chacun son tour, 30 secondes pour enchaîner un maximum de vraies questions | choix, duel, membre, drole (pas de libre) | **×2** |
+| 4 | **Podium** | Classement, confettis, titres amusants | — | — |
 
 Détails :
-- **Manche 1, les 4 propositions** : la bonne réponse, plus 3 mauvaises tirées **en priorité parmi les réponses des autres joueurs** à la même question, puis complétées dans la liste des choix. L'ordre est mélangé. Un duel affiche ses 2 options, une question « membre » affiche les avatars.
-- **Manche 2, l'affirmation** : elle est vraie une fois sur deux. Pour une affirmation fausse, on remplace la réponse par une autre, prise de préférence parmi les réponses des autres joueurs.
+- **Règle d'or (retour du test en famille, nov. 2026)** : on ne reformule jamais une question. Le joueur voit exactement ce que le candidat visé a vu dans son questionnaire. La manche « Vrai ou faux » (affirmations reformulées) a été retirée car elle déroutait les joueurs ; le champ `affirmation` n'est plus utilisé.
+- **Qui a répondu ça ?** : la question est affichée sans accord masculin/féminin (« fatigué(e) ») pour ne pas trahir l'auteur.
+- **Erreur de jugement** : après une réponse libre, un lien permet d'inverser le verdict ✔/✘.
+- **🔊** : un bouton relit la question et ses choix à voix haute (pour les enfants qui ne lisent pas encore).
 - **Manche 3, les réponses utilisées** :
   - En mode équipes, ce sont des réponses de l'équipe adverse, et les propositions sont tous les joueurs sauf le joueur actif.
   - On n'utilise que des réponses **uniques**, données par un seul joueur.

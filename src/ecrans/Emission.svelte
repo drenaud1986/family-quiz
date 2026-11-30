@@ -50,6 +50,8 @@
   const sujet = $derived(etape ? parId[etape.sujetId] : null);
   const scores = $derived(partie ? calculerScores(partie) : {});
   const derniereManche = $derived(partie ? partie.pos.m >= partie.manches.length - 1 : false);
+  // Numéro de la manche dans CETTE émission (les manches sont à la carte).
+  const numeroManche = $derived(partie ? partie.pos.m + 1 : 1);
 
   const PHRASES_BONNE = ['Bravo !', 'Bien joué !', 'Exactement !', 'Quelle mémoire !', 'Dans le mille !', 'Impressionnant !', 'Tu connais ta famille !'];
   const PHRASES_MAUVAISE = ['Oh non, raté !', 'Presque !', 'Eh non !', 'Ah, surprise !', 'Pas cette fois !', 'Aïe aïe aïe !'];
@@ -112,7 +114,7 @@
       humeur = 'parle';
       bulle = infoManche.regle;
       sons.jingle();
-      pause(900).then(() => dire(`Manche ${infoManche.numero} : ${infoManche.titre}. ${infoManche.regle}`));
+      pause(900).then(() => dire(`Manche ${numeroManche} : ${infoManche.titre}. ${infoManche.regle}`));
     } else if (p === 'question') {
       choisi = null;
       bonne = null;
@@ -123,9 +125,24 @@
       correctCourant = false;
       humeur = 'parle';
       bulle = '';
-      const lecture = manche.id === 'vraifaux' ? `${etape.texte} Vrai ou faux ?` : etape.texte;
-      dire(lecture);
+      lireQuestion();
     }
+  }
+
+  /** Lit la question à voix haute (aussi via le bouton 🔊, pour ceux qui ne lisent pas encore). */
+  function lireQuestion() {
+    if (!etape) return;
+    let lecture = etape.texte;
+    if (manche.id === 'vraifaux') lecture += ' Vrai ou faux ?';
+    if (etape.phrase) lecture += ' ' + etape.phrase.replace(/_{2,}/g, '… blanc …');
+    if (etape.forme === 'choix' && etape.options.length <= 8) lecture += ' ' + etape.options.map((o) => o.label).join(', ') + ' ?';
+    dire(lecture);
+  }
+
+  /** Le juge s'est trompé (ou a mal appuyé) : on inverse son verdict. */
+  function inverserVerdict() {
+    sons.clic();
+    reveler(!correctCourant);
   }
 
   // ---------- Déroulé ----------
@@ -193,7 +210,7 @@
       sons.mauvaise();
       vibrer([60, 60, 60]);
     }
-    dire(bulle + (etape.revelation ? ` En vrai : ${etape.revelation}` : ''));
+    dire(bulle + (etape.revelation ? ` En vrai : ${etape.revelation}` : '') + (correct ? '' : ' ' + texteBonneReponse()));
   }
 
   function suivant() {
@@ -246,6 +263,14 @@
   }
 
   const libelleGain = $derived(gain ? `+${gain}` : '');
+  /** La vraie réponse, dite en clair quand on s'est trompé. */
+  function texteBonneReponse() {
+    if (!etape?.question || etape.forme === 'oral') return '';
+    const o = etape.options.find((x) => x.id === etape.bonne);
+    if (!o) return '';
+    return manche.id === 'qui' ? `C'était ${o.label} !` : `Réponse de ${sujet?.nom} : ${o.label}`;
+  }
+  const bonneReponseTexte = $derived(revele && !correctCourant ? texteBonneReponse() : '');
   /** Série en cours du joueur actif (affichée près de son nom). */
   const serieEnCours = $derived(partie && etape && phase === 'question' ? serieAvant(partie, etape.actifId, etape) : 0);
 </script>
@@ -300,7 +325,7 @@
       </div>
     {:else if phase === 'titre'}
       <div class="centre">
-        <div class="numero">Manche {infoManche.numero}</div>
+        <div class="numero">Manche {numeroManche}</div>
         <div class="titre-manche">
           <span class="emoji">{infoManche.emoji}</span>
           <h1>{infoManche.titre}</h1>
@@ -338,15 +363,27 @@
           {/if}
         </div>
 
-        {#if etape.or}
-          <div class="ruban-or">⭐ Question en or · points doublés ⭐</div>
+        <div class="ligne-titre">
+          {#if etape.or}
+            <div class="ruban-or">⭐ Question en or · points doublés ⭐</div>
+          {:else}
+            <div class="categorie">{categorieParId[etape.categorie]?.emoji} {infoManche.titre}</div>
+          {/if}
+          {#if phase === 'question'}
+            <button class="relire" aria-label="Relire la question à voix haute" onclick={lireQuestion}>🔊</button>
+          {/if}
+        </div>
+        {#if etape.question}
+          <!-- La vraie question du questionnaire, mot pour mot. -->
+          <p class="consigne">{typo(etape.consigne)}</p>
+          <h1 class="texte vraie-question" class:long={etape.question.length > 80} class:petite={!!etape.phrase}>« {typo(etape.question)} »</h1>
+          {#if etape.phrase}<PhraseTrou phrase={etape.phrase} />{/if}
         {:else}
-          <div class="categorie">{categorieParId[etape.categorie]?.emoji} {infoManche.titre}</div>
+          <h1 class="texte" class:long={etape.texte.length > 80}>{typo(etape.texte)}</h1>
+          {#if etape.phrase}<PhraseTrou phrase={etape.phrase} />{/if}
+          {#if manche.id === 'vraifaux'}<p class="sous">Vrai ou faux ?</p>{/if}
+          {#if manche.id === 'qui' && etape.rappel && !etape.phrase}<p class="sous">Question posée : « {etape.rappel} »</p>{/if}
         {/if}
-        <h1 class="texte" class:long={etape.texte.length > 80}>{typo(etape.texte)}</h1>
-        {#if etape.phrase}<PhraseTrou phrase={etape.phrase} />{/if}
-        {#if manche.id === 'vraifaux'}<p class="sous">Vrai ou faux ?</p>{/if}
-        {#if manche.id === 'qui' && etape.rappel && !etape.phrase}<p class="sous">Question posée : « {etape.rappel} »</p>{/if}
 
         {#if etape.forme === 'oral'}
           {#if phase === 'question'}
@@ -360,7 +397,8 @@
           <GrilleChoix
             options={etape.options}
             avatars={etape.forme === 'avatars'}
-            colonnes={etape.options.length > 4 ? 3 : 2}
+            colonnes={etape.options.length > 6 ? 2 : etape.options.length > 4 ? 3 : 2}
+            compact={etape.options.length > 6}
             {choisi}
             {bonne}
             verrouille={phase !== 'question'}
@@ -380,11 +418,15 @@
             {#if libelleGain}
               {#key libelleGain}<div class="gain">{libelleGain}</div>{/key}
             {/if}
+            {#if bonneReponseTexte}
+              <p class="vraie-reponse">{etape.options.find((x) => x.id === etape.bonne)?.emoji ?? ''} {bonneReponseTexte}</p>
+            {/if}
             {#if etape.revelation && revele}
               <p class="vraie-reponse">En vrai : {etape.revelation}</p>
             {/if}
             {#if etape.forme === 'oral' && revele}
               <p class="vraie-reponse">Réponse de {sujet.nom} : « {etape.reponseOrigine} »</p>
+              <button class="inverser" onclick={inverserVerdict}>↩️ Erreur de jugement ? Inverser</button>
             {/if}
             {#if revele}
               <Bouton taille="grand" onclick={suivant}>Suivant ➡️</Bouton>
@@ -403,7 +445,7 @@
       />
     {:else if phase === 'jugement'}
       <div class="centre jugement">
-        <p class="sous">{etape.texte}</p>
+        <p class="sous">« {etape.question ?? etape.texte} »</p>
         <p>Ta réponse au questionnaire :</p>
         <div class="origine">« {etape.reponseOrigine} »</div>
         <p>{actif.nom} a-t-{accord(actif, 'il', 'elle')} trouvé ?</p>
@@ -439,7 +481,7 @@
         {partie}
         {parId}
         {scores}
-        titre={`Fin de la manche ${infoManche.numero}`}
+        titre={`Fin de la manche ${numeroManche}`}
         bouton={derniereManche ? 'Le podium ! 🏆' : 'Manche suivante ▶️'}
         onsuite={apresScores}
       />
@@ -626,6 +668,46 @@
   }
   .texte.long {
     font-size: var(--t-grand);
+  }
+  .consigne {
+    align-self: center;
+    padding: var(--e-1) var(--e-4);
+    border-radius: var(--r-rond);
+    background: var(--or-voile);
+    border: 2px solid var(--or);
+    color: var(--or);
+    font-size: var(--t-moyen);
+    font-weight: 700;
+    text-align: center;
+  }
+  .vraie-question.petite {
+    font-size: var(--t-moyen);
+    color: var(--texte-doux);
+  }
+  .ligne-titre {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--e-2);
+  }
+  .relire {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--bord);
+    background: var(--carte);
+    font-size: var(--t-moyen);
+  }
+  .inverser {
+    align-self: center;
+    min-height: 44px;
+    padding: var(--e-1) var(--e-3);
+    border: none;
+    background: none;
+    color: var(--texte-doux);
+    font-size: var(--t-petit);
+    text-decoration: underline;
   }
   .sous {
     text-align: center;

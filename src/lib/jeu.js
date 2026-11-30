@@ -8,9 +8,9 @@ import { melanger, auHasard } from './hasard.js';
 // ---------------------------------------------------------------------------
 
 export const DUREES = {
-  courte: { id: 'courte', label: 'Courte', temps: '≈ 10 min', m1: 1, m2: 1, m3: 1, rafale: 20 },
-  normale: { id: 'normale', label: 'Normale', temps: '15 à 20 min', m1: 2, m2: 2, m3: 1, rafale: 30 },
-  longue: { id: 'longue', label: 'Longue', temps: '25 à 30 min', m1: 3, m2: 4, m3: 2, rafale: 45 }
+  courte: { id: 'courte', label: 'Courte', temps: '≈ 10 min', m1: 2, m3: 1, rafale: 20 },
+  normale: { id: 'normale', label: 'Normale', temps: '15 à 20 min', m1: 3, m3: 2, rafale: 30 },
+  longue: { id: 'longue', label: 'Longue', temps: '25 à 30 min', m1: 5, m3: 3, rafale: 45 }
 };
 
 export const MODES = [
@@ -22,9 +22,9 @@ export const MODES = [
 
 /** Mode « Qui connaît le mieux… ? » : nombre de questions sur la cible, par durée. */
 export const QUESTIONS_CONNAITRE = {
-  courte: { quiz: 6, vraifaux: 4 },
-  normale: { quiz: 10, vraifaux: 6 },
-  longue: { quiz: 15, vraifaux: 8 }
+  courte: { quiz: 8 },
+  normale: { quiz: 14 },
+  longue: { quiz: 20 }
 };
 
 /** Réponses minimum pour pouvoir être la cible de ce mode. */
@@ -42,11 +42,13 @@ export const MANCHES = {
     numero: 1,
     titre: 'Quiz classique',
     emoji: '🎯',
-    regle: 'Je pose une question sur un adversaire. Trouve la bonne réponse !'
+    regle: 'Je te montre une vraie question du questionnaire d’un adversaire. Retrouve ce qu’il a répondu !'
   },
   vraifaux: {
     id: 'vraifaux',
     numero: 2,
+    // Manche retirée (les questions reformulées déroutaient) : gardée pour les anciennes parties.
+    retiree: true,
     titre: 'Vrai ou faux',
     emoji: '⚖️',
     regle: "J'annonce une affirmation sur un adversaire. Vrai ou faux ? À toi de juger !"
@@ -56,14 +58,14 @@ export const MANCHES = {
     numero: 3,
     titre: 'Qui a répondu ça ?',
     emoji: '🕵️',
-    regle: 'Je dévoile une réponse du questionnaire. Devine qui l’a donnée !'
+    regle: 'Je te montre une question et une réponse du questionnaire. Devine qui l’a donnée !'
   },
   rafale: {
     id: 'rafale',
     numero: 4,
     titre: 'La rafale finale',
     emoji: '⚡',
-    regle: 'Chacun son tour, enchaîne un maximum de bonnes réponses avant la fin du chrono. Points doublés !'
+    regle: 'Chacun son tour, enchaîne un maximum de vraies questions avant la fin du chrono. Points doublés !'
   }
 };
 
@@ -202,10 +204,28 @@ function formatChoix(c) {
 /** La phrase à trous d'une question « drôle », affichée sous la question. */
 const phraseDrole = (q) => (q.type === 'drole' ? q.questionnaire : undefined);
 
-/** Question de la manche 1 (ou de la rafale si `rapide`). */
+/** La question telle que le candidat l'a lue dans son questionnaire (jamais reformulée). */
+function questionOriginale(q, auteur) {
+  return q.type === 'drole' ? 'Quelle fin te fait le plus rire ?' : remplir(q.questionnaire, auteur);
+}
+
+/**
+ * Question du quiz (ou de la rafale si `rapide`) : la vraie question du questionnaire,
+ * avec exactement les mêmes choix, dans le même ordre.
+ */
 function construireQuiz(ctx, r, sujet, rapide = false) {
   const q = questionParId[r.questionId];
-  const base = { questionId: q.id, sujetId: sujet.id, categorie: q.categorie, texte: remplir(q.quiz, sujet), phrase: phraseDrole(q) };
+  const question = questionOriginale(q, sujet);
+  const consigne = `Qu'a répondu ${sujet.nom} ?`;
+  const base = {
+    questionId: q.id,
+    sujetId: sujet.id,
+    categorie: q.categorie,
+    consigne,
+    question,
+    texte: q.type === 'drole' ? `${consigne} ${question}` : `Qu'a répondu ${sujet.nom} à la question : ${question}`,
+    phrase: phraseDrole(q)
+  };
 
   if (q.type === 'libre' || (q.type === 'choix' && r.texte)) {
     if (rapide) return null;
@@ -219,42 +239,7 @@ function construireQuiz(ctx, r, sujet, rapide = false) {
   }
   const bonne = choixParId(q, r.choixId);
   if (!bonne) return null;
-  const options = q.type === 'duel' ? q.choix : melanger([bonne, ...faussesReponses(ctx, q, bonne.id, 3)]);
-  return { ...base, forme: 'choix', options: options.map(formatChoix), bonne: bonne.id };
-}
-
-/** Affirmation de la manche 2 : vraie une fois sur deux. */
-function construireVraiFaux(ctx, r, sujet) {
-  const q = questionParId[r.questionId];
-  if (!q.affirmation) return null;
-  let vraiLabel;
-  let fauxLabel;
-  if (q.type === 'membre') {
-    const membre = ctx.parId[r.membreId];
-    if (!membre) return null;
-    vraiLabel = membre.nom;
-    const autres = ctx.tousJoueurs.filter((j) => j.id !== membre.id && (q.inclureSoi || j.id !== sujet.id));
-    fauxLabel = autres.length ? auHasard(autres).nom : null;
-  } else if (r.choixId) {
-    const bonne = choixParId(q, r.choixId);
-    if (!bonne) return null;
-    vraiLabel = bonne.label;
-    fauxLabel = faussesReponses(ctx, q, bonne.id, 1)[0]?.label ?? null;
-  } else {
-    return null;
-  }
-  const vrai = !fauxLabel || Math.random() < 0.5;
-  return {
-    questionId: q.id,
-    sujetId: sujet.id,
-    categorie: q.categorie,
-    texte: remplir(q.affirmation, sujet, vrai ? vraiLabel : fauxLabel),
-    phrase: phraseDrole(q),
-    forme: 'choix',
-    options: OPTIONS_VF,
-    bonne: vrai ? 'vrai' : 'faux',
-    revelation: vrai ? null : remplir(q.affirmation, sujet, vraiLabel)
-  };
+  return { ...base, forme: 'choix', options: q.choix.map(formatChoix), bonne: bonne.id };
 }
 
 /** Réponse donnée par un seul joueur (pour « Qui a répondu ça ? »). */
@@ -278,13 +263,17 @@ function construireQui(ctx, r, auteur, actifId) {
   if (!valeur) return null;
   const options = ctx.joueursPartie.filter((j) => j.id !== actifId).map(optionJoueur);
   if (options.length < 2) return null;
+  // Sans accorder au féminin/masculin : cela trahirait l'auteur.
+  const question = questionOriginale(q, null);
+  const consigne = `Qui a répondu « ${majuscule(valeur)} » ?`;
   return {
     questionId: q.id,
     sujetId: auteur.id,
     categorie: q.categorie,
-    texte: remplir(q.qui, null, valeur),
+    consigne,
+    question,
+    texte: `${question} ${consigne}`,
     phrase: phraseDrole(q),
-    rappel: remplir(q.questionnaire, null),
     forme: 'avatars',
     options,
     bonne: `j${auteur.id}`
@@ -340,7 +329,7 @@ function genererRafale(ctx, actifId, taille = 30) {
     const reps = reponsesDe(ctx, sujet.id, { autoriserReutilisation: true });
     const r = reps.find((x) => !deja.has(`${x.questionId}|${sujet.id}`));
     if (!r) continue;
-    const etape = Math.random() < 0.4 ? construireVraiFaux(ctx, r, sujet) : construireQuiz(ctx, r, sujet, true);
+    const etape = construireQuiz(ctx, r, sujet, true);
     deja.add(`${r.questionId}|${sujet.id}`);
     if (etape) pool.push({ actifId, ...etape });
   }
@@ -356,7 +345,7 @@ function marquerOr(etapes) {
 /**
  * Génère toutes les manches d'une partie, à partir des réponses connues.
  */
-export const MANCHES_PAR_DEFAUT = ['quiz', 'vraifaux', 'qui', 'rafale'];
+export const MANCHES_PAR_DEFAUT = ['quiz', 'qui', 'rafale'];
 
 /** Ajoute les souvenirs de famille (réponse connue) dans la manche de quiz. */
 function ajouterSouvenirs(ctx, quiz, liste, ordre) {
@@ -398,7 +387,7 @@ export function genererManches(donnees, dureeId, options = {}) {
   const ordre = ordreDuTour(ctx);
   const manches = [];
   // Moins de manches choisies : chacune dure un peu plus longtemps.
-  const facteur = choisies.length <= 2 ? 2 : 1;
+  const facteur = choisies.length <= 1 ? 2 : 1;
 
   // Mode « Qui connaît le mieux… ? » : toutes les questions portent sur la cible.
   const nbTours = (n, total) => (ctx.cible ? Math.ceil(total / ordre.length) : n) * facteur;
@@ -414,17 +403,6 @@ export function genererManches(donnees, dureeId, options = {}) {
     }
     if (!options.rigolo && donnees.souvenirs?.length) ajouterSouvenirs(ctx, quiz, donnees.souvenirs, ordre);
     if (quiz.length) manches.push({ id: 'quiz', etapes: marquerOr(quiz) });
-  }
-
-  if (choisies.includes('vraifaux')) {
-    const vf = [];
-    for (let t = 0; t < nbTours(duree.m2, solo?.vraifaux); t++) {
-      for (const actifId of ordre) {
-        const e = genererTour(ctx, actifId, (r, s) => construireVraiFaux(ctx, r, s));
-        if (e) vf.push(e);
-      }
-    }
-    if (vf.length) manches.push({ id: 'vraifaux', etapes: marquerOr(vf) });
   }
 
   if (choisies.includes('qui') && !ctx.cible) {
