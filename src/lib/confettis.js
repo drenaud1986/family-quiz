@@ -1,4 +1,8 @@
-import confetti from 'canvas-confetti';
+import confettiLib from 'canvas-confetti';
+
+// Instance sans « worker » : celle par défaut plante quand la fenêtre change de taille
+// (« canvas.getBoundingClientRect is not a function »).
+const confetti = confettiLib.create(undefined, { resize: true, useWorker: false, disableForReducedMotion: true });
 
 const COULEURS = ['#ffc83d', '#ff4fa3', '#2fd3ff', '#3ddc84', '#b46bff', '#ffffff'];
 
